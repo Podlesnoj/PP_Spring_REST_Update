@@ -28,8 +28,8 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
         http
                 .authorizeRequests()
                 .antMatchers("/", "/login").permitAll()
-                .antMatchers("/user/**").hasAnyRole("USER", "ADMIN")
-                .antMatchers("/admin/**").hasRole("ADMIN")
+                .antMatchers("/user", "/api/user/**").hasAnyRole("USER", "ADMIN")
+                .antMatchers("/admin", "/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
                 .and()
                 .formLogin()
@@ -38,13 +38,13 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
                 .permitAll()
                 .and()
                 .logout()
-                .logoutUrl("/logout") // Явно указываем URL для logout
-                .logoutSuccessUrl("/login?logout") // Перенаправление после выхода
-                .invalidateHttpSession(true) // Инвалидация сессии
-                .deleteCookies("JSESSIONID") // Удаление cookies
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .deleteCookies("JSESSIONID")
                 .permitAll()
                 .and()
-                .csrf().disable(); // Отключаем CSRF для упрощения (можно включить позже)
+                .csrf().disable();
     }
 
     @Override

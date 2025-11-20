@@ -1,3 +1,4 @@
+// DataInitializer.java
 package ru.kata.spring.boot_security.demo.configs;
 
 import java.util.Set;

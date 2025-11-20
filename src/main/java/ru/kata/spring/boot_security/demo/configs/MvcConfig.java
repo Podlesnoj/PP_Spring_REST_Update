@@ -9,10 +9,10 @@ public class MvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        // Эти настройки теперь избыточны, так как есть контроллеры
-        // Оставляем только если хотим перенаправления
+        registry.addViewController("/").setViewName("index");
         registry.addViewController("/login").setViewName("login");
-        // Добавляем mapping для ошибок
+        registry.addViewController("/user").setViewName("user");
+        registry.addViewController("/admin").setViewName("admin");
         registry.addViewController("/error").setViewName("error");
     }
 }

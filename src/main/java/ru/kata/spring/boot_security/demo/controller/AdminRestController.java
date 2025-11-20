@@ -6,11 +6,11 @@ import org.springframework.web.bind.annotation.*;
 import ru.kata.spring.boot_security.demo.model.Role;
 import ru.kata.spring.boot_security.demo.model.User;
 import ru.kata.spring.boot_security.demo.service.UserService;
-import ru.kata.spring.boot_security.demo.repository.RoleRepository;
 
 import javax.validation.Valid;
 import java.security.Principal;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
@@ -18,11 +18,9 @@ import java.util.stream.Collectors;
 public class AdminRestController {
 
     private final UserService userService;
-    private final RoleRepository roleRepository;
 
-    public AdminRestController(UserService userService, RoleRepository roleRepository) {
+    public AdminRestController(UserService userService) {
         this.userService = userService;
-        this.roleRepository = roleRepository;
     }
 
     @GetMapping("/users")
@@ -38,18 +36,19 @@ public class AdminRestController {
     @GetMapping("/users/{id}")
     public ResponseEntity<User> getUserById(@PathVariable Long id) {
         try {
-            User user = userService.getUserById(id);
+            User user = userService.getUserById(id);  // Просто получаем User
             return user != null ? ResponseEntity.ok(user) : ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-
     @GetMapping("/current")
     public ResponseEntity<User> getCurrentUser(Principal principal) {
         try {
             User currentUser = userService.findByUsername(principal.getName());
-            return ResponseEntity.ok(currentUser);
+            return currentUser != null ?
+                    ResponseEntity.ok(currentUser) :
+                    ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -58,7 +57,7 @@ public class AdminRestController {
     @GetMapping("/roles")
     public ResponseEntity<List<Role>> getAllRoles() {
         try {
-            List<Role> roles = roleRepository.findAll();
+            List<Role> roles = userService.getAllRoles();
             return ResponseEntity.ok(roles);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -66,21 +65,10 @@ public class AdminRestController {
     }
 
     @PostMapping("/users")
-    public ResponseEntity<User> createUser(@Valid @RequestBody User user,
-                                           @RequestParam(value = "roleIds", required = false) List<Long> roleIds) {
+    public ResponseEntity<User> createUser(@Valid @RequestBody User user) {
         try {
-            // Устанавливаем роли из выбранных ID
-            if (roleIds != null) {
-                List<Role> selectedRoles = roleIds.stream()
-                        .map(roleRepository::findById)
-                        .filter(java.util.Optional::isPresent)
-                        .map(java.util.Optional::get)
-                        .collect(Collectors.toList());
-                user.setRoles(new java.util.HashSet<>(selectedRoles));
-            }
-
-            userService.saveUser(user);
-            return ResponseEntity.status(HttpStatus.CREATED).body(user);
+            User savedUser = userService.saveUser(user);
+            return ResponseEntity.status(HttpStatus.CREATED).body(savedUser);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -88,21 +76,12 @@ public class AdminRestController {
 
     @PutMapping("/users/{id}")
     public ResponseEntity<User> updateUser(@PathVariable Long id,
-                                           @Valid @RequestBody User user,
-                                           @RequestParam(value = "roleIds", required = false) List<Long> roleIds) {
+                                           @Valid @RequestBody User user) {
         try {
-            // Устанавливаем роли из выбранных ID
-            if (roleIds != null) {
-                List<Role> selectedRoles = roleIds.stream()
-                        .map(roleRepository::findById)
-                        .filter(java.util.Optional::isPresent)
-                        .map(java.util.Optional::get)
-                        .collect(Collectors.toList());
-                user.setRoles(new java.util.HashSet<>(selectedRoles));
-            }
-
-            userService.updateUser(id, user);
-            return ResponseEntity.ok(user);
+            User updatedUser = userService.updateUser(id, user);
+            return ResponseEntity.ok(updatedUser);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }

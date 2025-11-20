@@ -29,53 +29,52 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<User> getAllUsers() {
-        List<User> users = userRepository.findAll();
-        // Принудительно инициализируем роли для всех пользователей
-        users.forEach(user -> user.getRoles().size());
-        return users;
+        return userRepository.findAllWithRoles();
     }
 
     @Override
     @Transactional(readOnly = true)
     public User getUserById(Long id) {
-        User user = userRepository.findById(id)
+        return userRepository.findByIdWithRoles(id)
                 .orElseThrow(() -> new EntityNotFoundException("User not found with id: " + id));
-        // Принудительно инициализируем роли
-        user.getRoles().size();
-        return user;
     }
 
     @Override
     @Transactional(readOnly = true)
     public User findByUsername(String username) {
-        User user = userRepository.findByUsername(username);
-        if (user != null) {
-            // Принудительно инициализируем роли
-            user.getRoles().size();
-        }
-        return user;
+        return userRepository.findByUsernameWithRoles(username)
+                .orElseThrow(() -> new EntityNotFoundException("User not found with username: " + username));
     }
 
     @Override
     @Transactional
-    public void saveUser(User user) {
+    public User saveUser(User user) {
+        // Проверяем, существует ли уже пользователь с таким username
+        if (userRepository.findByUsername(user.getUsername()) != null) {
+            throw new IllegalArgumentException("User with username '" + user.getUsername() + "' already exists");
+        }
+
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         setUserRoles(user);
-        userRepository.save(user);
+        return userRepository.save(user);
     }
 
     @Override
     @Transactional
-    public void updateUser(Long id, User user) {
+    public User updateUser(Long id, User user) {
         User existingUser = getUserById(id);
 
-        // Обновляем поля
+        // Проверяем, не занят ли username другим пользователем
+        User userWithSameUsername = userRepository.findByUsername(user.getUsername());
+        if (userWithSameUsername != null && !userWithSameUsername.getId().equals(id)) {
+            throw new IllegalArgumentException("User with username '" + user.getUsername() + "' already exists");
+        }
+
         existingUser.setUsername(user.getUsername());
         existingUser.setEmail(user.getEmail());
 
-        // Обновляем пароль только если он был изменен
-        if (user.getPassword() != null && !user.getPassword().isEmpty() &&
-                !passwordEncoder.matches(user.getPassword(), existingUser.getPassword())) {
+        // Обновляем пароль только если он был изменен и не пустой
+        if (user.getPassword() != null && !user.getPassword().isEmpty()) {
             existingUser.setPassword(passwordEncoder.encode(user.getPassword()));
         }
 
@@ -83,30 +82,43 @@ public class UserServiceImpl implements UserService {
         setUserRoles(user);
         existingUser.setRoles(user.getRoles());
 
-        userRepository.save(existingUser);
+        return userRepository.save(existingUser);
     }
 
     @Override
     @Transactional
     public void deleteUser(Long id) {
-        User user = getUserById(id);
-        userRepository.delete(user);
+        if (!userRepository.existsById(id)) {
+            throw new EntityNotFoundException("User not found with id: " + id);
+        }
+        userRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Role> getAllRoles() {
+        return roleRepository.findAll();
     }
 
     private void setUserRoles(User user) {
-        Set<Role> managedRoles = new HashSet<>();
-        if (user.getRoles() != null) {
-            for (Role role : user.getRoles()) {
-                // Ищем роль в базе по имени
-                Role managedRole = roleRepository.findByName(role.getName());
-                if (managedRole != null) {
-                    managedRoles.add(managedRole);
-                } else {
-                    // Если роли нет в базе, сохраняем ее
-                    roleRepository.save(role);
-                    managedRoles.add(role);
-                }
+        if (user.getRoles() == null || user.getRoles().isEmpty()) {
+            // Устанавливаем роль USER по умолчанию, если роли не указаны
+            Role userRole = roleRepository.findByName("ROLE_USER");
+            if (userRole != null) {
+                user.setRoles(Set.of(userRole));
             }
+            return;
+        }
+
+        Set<Role> managedRoles = new HashSet<>();
+        for (Role role : user.getRoles()) {
+            // Ищем роль по имени в базе данных
+            Role managedRole = roleRepository.findByName(role.getName());
+            if (managedRole == null) {
+                // Если роли нет, создаем новую
+                managedRole = roleRepository.save(new Role(role.getName()));
+            }
+            managedRoles.add(managedRole);
         }
         user.setRoles(managedRoles);
     }

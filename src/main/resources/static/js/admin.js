@@ -72,7 +72,7 @@ function renderUsersTable(users) {
             <td>${user.email}</td>
             <td>
                 ${user.roles.map(role =>
-        `<span class="badge bg-primary role-badge me-1">${role.name}</span>`
+        `<span class="badge bg-primary role-badge me-1">${role.name.replace('ROLE_', '')}</span>`
     ).join('')}
             </td>
             <td class="action-buttons">
@@ -93,8 +93,11 @@ function renderRoleSelects() {
 
     roleSelects.forEach(select => {
         select.innerHTML = allRoles.map(role =>
-            `<option value="${role.id}">${role.name}</option>`
+            `<option value="${role.name}">${role.name.replace('ROLE_', '')}</option>`
         ).join('');
+
+        // Делаем multiple select
+        select.multiple = true;
     });
 }
 
@@ -104,20 +107,17 @@ async function handleAddUser(event) {
 
     const formData = new FormData(event.target);
     const selectedRoles = Array.from(document.getElementById('roles').selectedOptions)
-        .map(option => parseInt(option.value));
+        .map(option => option.value);
 
     const userData = {
         username: formData.get('username'),
         password: formData.get('password'),
         email: formData.get('email'),
-        roles: selectedRoles.map(roleId => ({ id: roleId }))
+        roles: selectedRoles.map(roleName => ({ name: roleName }))
     };
 
     try {
-        const queryParams = selectedRoles.map(id => `roleIds=${id}`).join('&');
-        const url = `${API_BASE}/users${queryParams ? '?' + queryParams : ''}`;
-
-        const response = await fetch(url, {
+        const response = await fetch(`${API_BASE}/users`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -128,14 +128,16 @@ async function handleAddUser(event) {
         if (response.ok) {
             showAlert('Пользователь успешно создан', 'success');
             event.target.reset();
+            // Сбрасываем выбор ролей
+            document.getElementById('roles').selectedIndex = -1;
             loadUsers();
         } else {
-            const error = await response.text();
-            throw new Error(error);
+            const errorText = await response.text();
+            throw new Error(errorText || 'Ошибка создания пользователя');
         }
     } catch (error) {
         console.error('Ошибка создания пользователя:', error);
-        showAlert('Ошибка создания пользователя', 'danger');
+        showAlert(error.message || 'Ошибка создания пользователя', 'danger');
     }
 }
 
@@ -154,10 +156,12 @@ async function openEditModal(userId) {
             // Устанавливаем выбранные роли
             const editRolesSelect = document.getElementById('editRoles');
             Array.from(editRolesSelect.options).forEach(option => {
-                option.selected = user.roles.some(role => role.id === parseInt(option.value));
+                option.selected = user.roles.some(role => role.name === option.value);
             });
 
             editModal.show();
+        } else {
+            throw new Error('Ошибка загрузки пользователя');
         }
     } catch (error) {
         console.error('Ошибка загрузки пользователя:', error);
@@ -169,20 +173,17 @@ async function openEditModal(userId) {
 async function saveUserChanges() {
     const userId = document.getElementById('editUserId').value;
     const selectedRoles = Array.from(document.getElementById('editRoles').selectedOptions)
-        .map(option => parseInt(option.value));
+        .map(option => option.value);
 
     const userData = {
         username: document.getElementById('editUsername').value,
         email: document.getElementById('editEmail').value,
         password: document.getElementById('editPassword').value || null,
-        roles: selectedRoles.map(roleId => ({ id: roleId }))
+        roles: selectedRoles.map(roleName => ({ name: roleName }))
     };
 
     try {
-        const queryParams = selectedRoles.map(id => `roleIds=${id}`).join('&');
-        const url = `${API_BASE}/users/${userId}${queryParams ? '?' + queryParams : ''}`;
-
-        const response = await fetch(url, {
+        const response = await fetch(`${API_BASE}/users/${userId}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -195,11 +196,12 @@ async function saveUserChanges() {
             editModal.hide();
             loadUsers();
         } else {
-            throw new Error('Ошибка обновления пользователя');
+            const errorText = await response.text();
+            throw new Error(errorText || 'Ошибка обновления пользователя');
         }
     } catch (error) {
         console.error('Ошибка:', error);
-        showAlert('Ошибка обновления пользователя', 'danger');
+        showAlert(error.message || 'Ошибка обновления пользователя', 'danger');
     }
 }
 
@@ -218,11 +220,12 @@ async function deleteUser(userId) {
             showAlert('Пользователь успешно удален', 'success');
             loadUsers();
         } else {
-            throw new Error('Ошибка удаления пользователя');
+            const errorText = await response.text();
+            throw new Error(errorText || 'Ошибка удаления пользователя');
         }
     } catch (error) {
         console.error('Ошибка:', error);
-        showAlert('Ошибка удаления пользователя', 'danger');
+        showAlert(error.message || 'Ошибка удаления пользователя', 'danger');
     }
 }
 
